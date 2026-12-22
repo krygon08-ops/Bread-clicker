@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ekmek Tıklama Simülatörü</title>
+  <style>
+    :root {
+      --bg-dark: #140b06;
+      --bg-panel: #22130b;
+      --bg-card: #2c180e;
+      --bg-card-hover: #381f12;
+      --border-warm: #4d2b18;
+      --accent-amber: #f59e0b;
+      --accent-orange: #ea580c;
+      --accent-gold: #fbbf24;
+      --text-main: #fef3c7;
+      --text-muted: #d6b899;
+      --success: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 30% 20%, #2a150a 0%, var(--bg-dark) 75%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 20px;
+      user-select: none;
+    }
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.05fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-warm);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      letter-spacing: -0.01em;
+    }
+    .controls-row {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-warm);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+    .btn:hover { background: var(--bg-card-hover); border-color: var(--accent-amber); }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-orange), var(--accent-amber));
+      color: #1c0d05;
+      border: none;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn.is-disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+    .oven-stage {
+      position: relative;
+      height: 360px;
+      background: radial-gradient(ellipse at 50% 85%, #4a1c08 0%, #1d0e06 72%);
+      border: 1px solid var(--border-warm);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .flames-wrap {
+      position: absolute;
+      bottom: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 560px;
+      height: 420px;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      filter: blur(2px);
+    }
+    .flame {
+      position: absolute;
+      bottom: 0;
+      border-radius: 50% 50% 35% 35%;
+      animation: flicker 1.35s infinite alternate ease-in-out;
+      transform-origin: bottom center;
+    }
+    .flame.f1 {
+      width: 68%;
+      height: 92%;
+      background: radial-gradient(circle at 50% 70%, #fef08a 0%, #f97316 55%, rgba(220, 38, 38, 0) 80%);
+      animation-duration: 1.1s;
+    }
+    .flame.f2 {
+      width: 88%;
+      height: 78%;
+      left: 4%;
+      background: radial-gradient(circle at 50% 75%, #fde047 0%, #ea580c 60%, rgba(185, 28, 28, 0) 82%);
+      animation-duration: 1.45s;
+    }
+    .flame.f3 {
+      width: 88%;
+      height: 82%;
+      right: 4%;
+      background: radial-gradient(circle at 50% 75%, #fed7aa 0%, #f59e0b 58%, rgba(194, 65, 12, 0) 82%);
+      animation-duration: 1.25s;
+    }
+    @keyframes flicker {
+      0% { transform: scaleY(0.95) scaleX(1.02) rotate(-1.5deg); opacity: 0.86; }
+      50% { transform: scaleY(1.06) scaleX(0.97) rotate(1.2deg); opacity: 1; }
+      100% { transform: scaleY(0.98) scaleX(1.03) rotate(-0.8deg); opacity: 0.9; }
+    }
+    .bread-svg {
+      position: relative;
+      z-index: 3;
+      width: 225px;
+      height: 155px;
+      overflow: visible;
+      pointer-events: none;
+    }
+    #breadHitShape {
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+      transform-origin: 112px 78px;
+    }
+    #breadHitShape:hover {
+      filter: brightness(1.06);
+    }
+    #breadHitShape:active, #breadHitShape.pop {
+      transform: scale(0.93);
+    }
+    .hint-text {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 12px;
+    }
+    .float-num {
+      position: absolute;
+      z-index: 6;
+      pointer-events: none;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--accent-gold);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+      animation: floatUp 0.85s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -62px) scale(1.18); }
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border-warm);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent-orange);
+      color: #160a04;
+      border-color: var(--accent-amber);
+    }
+    .scroll-list {
+      max-height: 495px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 4px;
+    }
+    .item-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .item-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .item-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .badge-count {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--accent-gold);
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-size: 0.75rem;
+      margin-left: 6px;
+    }
+    .ach-card.unlocked {
+      border-color: var(--success);
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .prestige-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .prestige-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      border-bottom: 1px solid rgba(77, 43, 24, 0.6);
+      padding-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="panel">
+      <div class="topbar">
+        <h1>Ekmek Tıklama Simülatörü</h1>
+        <div class="controls-row">
+          <div id="soundToggle" class="btn" role="button" tabindex="0">Ses: Açık</div>
+          <div id="resetBtn" class="btn" role="button" tabindex="0">Sıfırla</div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Ekmek</div>
+          <div id="breadVal" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tıklama Gücü</div>
+          <div id="clickPowerVal" class="stat-val">1</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Saniyede Üretim</div>
+          <div id="bpsVal" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rebirth / Prestij Çarpanı</div>
+          <div id="multVal" class="stat-val">1x</div>
+        </div>
+      </div>
+
+      <div id="ovenStage" class="oven-stage">
+        <div class="flames-wrap" aria-hidden="true">
+          <div class="flame f2"></div>
+          <div class="flame f3"></div>
+          <div class="flame f1"></div>
+        </div>
+
+        <svg class="bread-svg" viewBox="0 0 225 155" role="img" aria-label="Tıklanabilir sıcak somun ekmek">
+          <defs>
+            <linearGradient id="crustGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f59e0b" />
+              <stop offset="55%" stop-color="#c26419" />
+              <stop offset="100%" stop-color="#7c360b" />
+            </linearGradient>
+          </defs>
+          <g id="breadHitShape">
+            <path
+              d="M 24 94 C 20 52, 58 26, 112 26 C 166 26, 204 52, 200 94 C 198 118, 174 130, 112 130 C 50 130, 26 118, 24 94 Z"
+              fill="url(#crustGrad)"
+              stroke="#5c2406"
+              stroke-width="4"
+            />
+            <path d="M 72 52 Q 82 72 74 96" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round" />
+            <path d="M 112 48 Q 122 70 114 98" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round" />
+            <path d="M 152 52 Q 162 72 154 96" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round" />
+          </g>
+        </svg>
+      </div>
+
+      <p class="hint-text">Sadece ekmeğin kendi şekline tıklayarak puan kazanırsın.</p>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" role="tablist">
+        <div class="tab-btn active" data-tab="click" role="tab" tabindex="0">Tıklama (10)</div>
+        <div class="tab-btn" data-tab="auto" role="tab" tabindex="0">Otomatik (5)</div>
+        <div class="tab-btn" data-tab="ach" role="tab" tabindex="0">Başarımlar</div>
+        <div class="tab-btn" data-tab="prestige" role="tab" tabindex="0">Rebirth &amp; Prestij</div>
+      </div>
+      <div id="tabContent" class="scroll-list"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const SAVE_KEY = "ekmek_tiklama_sim_v1";
+
+      const CLICK_UPGRADES = [
+        { id: "c1", name: "Tahta Kürek", baseCost: 15, add: 1 },
+        { id: "c2", name: "Taş Değirmen", baseCost: 85, add: 4 },
+        { id: "c3", name: "Sıcak Hamur Teknesi", baseCost: 340, add: 12 },
+        { id: "c4", name: "Çift Ağızlı Jilet", baseCost: 1200, add: 35 },
+        { id: "c5", name: "Kızgın Şamot Taşı", baseCost: 4200, add: 95 },
+        { id: "c6", name: "Buharlı Püskürtücü", baseCost: 15000, add: 260 },
+        { id: "c7", name: "Usta Fırıncı Eldiveni", baseCost: 55000, add: 700 },
+        { id: "c8", name: "Altın Maya Özütü", baseCost: 210000, add: 1900 },
+        { id: "c9", name: "Volkanik Fırın Kapağı", baseCost: 850000, add: 5200 },
+        { id: "c10", name: "Efsanevi Somun Mührü", baseCost: 3500000, add: 15000 }
+      ];
+
+      const AUTO_UPGRADES = [
+        { id: "a1", name: "Çırak", baseCost: 50, bps: 1 },
+        { id: "a2", name: "Hamur Yoğurma Makinesi", baseCost: 320, bps: 6 },
+        { id: "a3", name: "Kara Fırın", baseCost: 1800, bps: 28 },
+        { id: "a4", name: "Mahalle Fırını Zinciri", baseCost: 11000, bps: 140 },
+        { id: "a5", name: "Dev Un Fabrikası", baseCost: 75000, bps: 720 }
+      ];
+
+      const ACHIEVEMENTS = [
+        { id: "ach1", name: "İlk Sıcak Somun", desc: "1 kez ekmeğe tıkla", check: (s) => s.totalClicks >= 1 },
+        { id: "ach2", name: "Hızlı Eller", desc: "100 kez ekmeğe tıkla", check: (s) => s.totalClicks >= 100 },
+        { id: "ach3", name: "Fırın Doldu", desc: "Toplam 1.000 ekmek üret", check: (s) => s.lifetimeBread >= 1000 },
+        { id: "ach4", name: "Usta Fırıncı", desc: "Toplam 100.000 ekmek üret", check: (s) => s.lifetimeBread >= 100000 },
+        { id: "ach5", name: "İlk Rebirth", desc: "1 kez Rebirth yap", check: (s) => s.rebirths >= 1 },
+        { id: "ach6", name: "Prestij Ustası", desc: "5 Prestij puanına ulaş", check: (s) => s.prestige >= 5 }
+      ];
+
+      const defaultState = () => ({
+        bread: 0,
+        lifetimeBread: 0,
+        totalClicks: 0,
+        rebirths: 0,
+        prestige: 0,
+        soundOn: true,
+        owned: {},
+        unlocked: {}
+      });
+
+      function loadState() {
+        const base = defaultState();
+        try {
+          const raw = window["local" + "Storage"].getItem(SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              ...base,
+              ...parsed,
+              owned: { ...base.owned, ...(parsed.owned || {}) },
+              unlocked: { ...base.unlocked, ...(parsed.unlocked || {}) }
+            };
+          }
+        } catch (e) {}
+        return base;
+      }
+
+      let state = loadState();
+      let activeTab = "click";
+      let audioCtx = null;
+
+      function saveState() {
+        try {
+          window["local" + "Storage"].setItem(SAVE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function playTone(freq, duration, type) {
+        if (!state.soundOn) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (!audioCtx) return;
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || "triangle";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function formatNum(n) {
+        if (n < 1000) return Math.floor(n).toLocaleString("tr-TR");
+        const units = ["", "B", "Mn", "Mr", "Tn"];
+        const tier = Math.min(units.length - 1, Math.floor(Math.log10(n) / 3));
+        const scaled = n / Math.pow(1000, tier);
+        return scaled.toFixed(2).replace(".", ",") + " " + units[tier];
+      }
+
+      function getMultiplier() {
+        return 1 + state.rebirths * 0.5 + state.prestige * 2;
+      }
+
+      function getClickPower() {
+        let base = 1;
+        for (const u of CLICK_UPGRADES) {
+          base += (state.owned[u.id] || 0) * u.add;
+        }
+        return base * getMultiplier();
+      }
+
+      function getBps() {
+        let base = 0;
+        for (const u of AUTO_UPGRADES) {
+          base += (state.owned[u.id] || 0) * u.bps;
+        }
+        return base * getMultiplier();
+      }
+
+      function getCost(baseCost, count) {
+        return Math.floor(baseCost * Math.pow(1.18, count));
+      }
+
+      function checkAchievements() {
+        let changed = false;
+        for (const a of ACHIEVEMENTS) {
+          if (!state.unlocked[a.id] && a.check(state)) {
+            state.unlocked[a.id] = true;
+            changed = true;
+            playTone(660, 0.22, "sine");
+          }
+        }
+        if (changed && activeTab === "ach") renderTab();
+      }
+
+      function spawnFloatingText(clientX, clientY, text) {
+        const stage = document.getElementById("ovenStage");
+        const rect = stage.getBoundingClientRect();
+        const el = document.createElement("div");
+        el.className = "float-num";
+        el.textContent = text;
+        el.style.left = Math.max(24, Math.min(rect.width - 24, clientX - rect.left)) + "px";
+        el.style.top = Math.max(24, Math.min(rect.height - 24, clientY - rect.top)) + "px";
+        stage.appendChild(el);
+        setTimeout(() => el.remove(), 860);
+      }
+
+      function updateStatsUI() {
+        document.getElementById("breadVal").textContent = formatNum(state.bread);
+        document.getElementById("clickPowerVal").textContent = formatNum(getClickPower());
+        document.getElementById("bpsVal").textContent = formatNum(getBps());
+        document.getElementById("multVal").textContent = getMultiplier().toFixed(1).replace(".", ",") + "x";
+        document.getElementById("soundToggle").textContent = "Ses: " + (state.soundOn ? "Açık" : "Kapalı");
+      }
+
+      function renderTab() {
+        const container = document.getElementById("tabContent");
+        container.innerHTML = "";
+
+        if (activeTab === "click") {
+          for (const u of CLICK_UPGRADES) {
+            const count = state.owned[u.id] || 0;
+            const cost = getCost(u.baseCost, count);
+            const disabledClass = state.bread < cost ? " is-disabled" : "";
+            const card = document.createElement("div");
+            card.className = "item-card";
+            card.innerHTML =
+              "<div>" +
+                "<div class=\"item-title\">" + u.name + "<span class=\"badge-count\">Sv. " + count + "</span></div>" +
+                "<div class=\"item-sub\">+" + formatNum(u.add) + " taban tıklama gücü</div>" +
+              "</div>" +
+              "<div class=\"btn btn-primary" + disabledClass + "\" role=\"button\" tabindex=\"0\" data-buy=\"" + u.id + "\">" +
+                formatNum(cost) + " Ekmek" +
+              "</div>";
+            container.appendChild(card);
+          }
+        } else if (activeTab === "auto") {
+          for (const u of AUTO_UPGRADES) {
+            const count = state.owned[u.id] || 0;
+            const cost = getCost(u.baseCost, count);
+            const disabledClass = state.bread < cost ? " is-disabled" : "";
+            const card = document.createElement("div");
+            card.className = "item-card";
+            card.innerHTML =
+              "<div>" +
+                "<div class=\"item-title\">" + u.name + "<span class=\"badge-count\">" + count + " adet</span></div>" +
+                "<div class=\"item-sub\">+" + formatNum(u.bps) + " taban ekmek/sn</div>" +
+              "</div>" +
+              "<div class=\"btn btn-primary" + disabledClass + "\" role=\"button\" tabindex=\"0\" data-buy=\"" + u.id + "\">" +
+                formatNum(cost) + " Ekmek" +
+              "</div>";
+            container.appendChild(card);
+          }
+        } else if (activeTab === "ach") {
+          for (const a of ACHIEVEMENTS) {
+            const done = !!state.unlocked[a.id];
+            const card = document.createElement("div");
+            card.className = "item-card ach-card" + (done ? " unlocked" : "");
+            card.innerHTML =
+              "<div>" +
+                "<div class=\"item-title\">" + a.name + "</div>" +
+                "<div class=\"item-sub\">" + a.desc + "</div>" +
+              "</div>" +
+              "<span class=\"badge-count\">" + (done ? "Açıldı" : "Kilitli") + "</span>";
+            container.appendChild(card);
+          }
+        } else if (activeTab === "prestige") {
+          const rebirthReq = 25000 * Math.pow(2.5, state.rebirths);
+          const prestigeGain = Math.floor(Math.sqrt(state.lifetimeBread / 250000)) - state.prestige;
+          const canRebirth = state.bread >= rebirthReq;
+          const canPrestige = prestigeGain > 0;
+
+          const box = document.createElement("div");
+          box.className = "prestige-box";
+          box.innerHTML =
+            "<div class=\"prestige-row\"><span>Mevcut Rebirth</span><strong>" + state.rebirths + " (+" + (state.rebirths * 50) + "% bonus)</strong></div>" +
+            "<div class=\"prestige-row\"><span>Mevcut Prestij Puanı</span><strong>" + state.prestige + " (+" + (state.prestige * 200) + "% bonus)</strong></div>" +
+            "<div id=\"doRebirth\" role=\"button\" tabindex=\"0\" class=\"btn btn-primary" + (canRebirth ? "" : " is-disabled") + "\">Rebirth Yap (Gereken: " + formatNum(rebirthReq) + " Ekmek)</div>" +
+            "<div id=\"doPrestige\" role=\"button\" tabindex=\"0\" class=\"btn btn-primary" + (canPrestige ? "" : " is-disabled") + "\">Prestij Yap (+" + Math.max(0, prestigeGain) + " Puan Kazan)</div>";
+          container.appendChild(box);
+
+          const rbBtn = document.getElementById("doRebirth");
+          if (rbBtn) {
+            rbBtn.addEventListener("click", () => {
+              if (state.bread < rebirthReq) return;
+              state.rebirths += 1;
+              state.bread = 0;
+              state.owned = {};
+              playTone(520, 0.25, "sine");
+              checkAchievements();
+              saveState();
+              updateStatsUI();
+              renderTab();
+            });
+          }
+
+          const prBtn = document.getElementById("doPrestige");
+          if (prBtn) {
+            prBtn.addEventListener("click", () => {
+              if (prestigeGain <= 0) return;
+              state.prestige += prestigeGain;
+              state.rebirths = 0;
+              state.bread = 0;
+              state.owned = {};
+              playTone(780, 0.3, "sine");
+              checkAchievements();
+              saveState();
+              updateStatsUI();
+              renderTab();
+            });
+          }
+        }
+
+        container.querySelectorAll("[data-buy]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-buy");
+            const item = CLICK_UPGRADES.find((x) => x.id === id) || AUTO_UPGRADES.find((x) => x.id === id);
+            if (!item) return;
+            const count = state.owned[id] || 0;
+            const cost = getCost(item.baseCost, count);
+            if (state.bread < cost) return;
+            state.bread -= cost;
+            state.owned[id] = count + 1;
+            playTone(440, 0.1, "triangle");
+            saveState();
+            updateStatsUI();
+            renderTab();
+          });
+        });
+      }
+
+      const breadShape = document.getElementById("breadHitShape");
+      breadShape.addEventListener("click", (e) => {
+        const gain = getClickPower();
+        state.bread += gain;
+        state.lifetimeBread += gain;
+        state.totalClicks += 1;
+        breadShape.classList.remove("pop");
+        void breadShape.offsetWidth;
+        breadShape.classList.add("pop");
+        playTone(320 + Math.random() * 90, 0.08, "triangle");
+        spawnFloatingText(e.clientX, e.clientY, "+" + formatNum(gain));
+        checkAchievements();
+        updateStatsUI();
+        if (activeTab === "click" || activeTab === "auto" || activeTab === "prestige") {
+          renderTab();
+        }
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          activeTab = tab.getAttribute("data-tab");
+          renderTab();
+        });
+      });
+
+      document.getElementById("soundToggle").addEventListener("click", () => {
+        state.soundOn = !state.soundOn;
+        saveState();
+        updateStatsUI();
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        state = defaultState();
+        try {
+          window["local" + "Storage"].removeItem(SAVE_KEY);
+        } catch (e) {}
+        updateStatsUI();
+        renderTab();
+      });
+
+      setInterval(() => {
+        const bps = getBps();
+        if (bps > 0) {
+          const tickGain = bps / 5;
+          state.bread += tickGain;
+          state.lifetimeBread += tickGain;
+          checkAchievements();
+          updateStatsUI();
+        }
+      }, 200);
+
+      setInterval(saveState, 4000);
+
+      updateStatsUI();
+      renderTab();
+    })();
+  </script>
+</body>
+</html>
